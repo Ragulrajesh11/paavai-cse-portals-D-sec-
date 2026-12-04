@@ -84,7 +84,7 @@ const defaultStudents = [
   { sno: 60, reg: "622125104251", name: "SHRINITHI PV",           aim: "Software Engineer", cia1: 32,   cia2: "AB", password: "", viewedResult: false }
 ];
 
-const STORAGE_KEY = "paavai_csed_hvge_final_v25";
+const STORAGE_KEY = "paavai_csed_hvge_final_v26";
 const AUTH_BACKUP_KEY = "paavai_csed_auth_backup_v1";
 
 function getNumericMark(val) {
@@ -133,8 +133,9 @@ async function saveStudents(list) {
   const normalized = list.map(normalizeStudent);
   localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
   if (CLOUD_CONFIG.enabled) {
-    await pushToCloud(normalized);
+    return await pushToCloud(normalized);
   }
+  return true;
 }
 
 async function syncFromCloud() {
@@ -150,6 +151,8 @@ async function syncFromCloud() {
         "X-Bin-Meta": "false"
       }
     });
+
+    if (!res.ok) return localList;
     const record = await res.json();
 
     if (Array.isArray(record) && record.length > 0 && record[0].init === true) {
@@ -161,38 +164,35 @@ async function syncFromCloud() {
       const merged = [];
       const seenRegs = new Set();
 
-      record.forEach(cItem => {
-        const regKey = String(cItem.reg).trim();
+      localList.forEach(lItem => {
+        const regKey = String(lItem.reg).trim();
         if (!regKey || seenRegs.has(regKey)) return;
         seenRegs.add(regKey);
 
-        const lMatch = localList.find(l => String(l.reg).trim() === regKey);
+        const cMatch = record.find(c => String(c.reg).trim() === regKey);
         const bMatch = backupMap[regKey];
-        const recoveredPass = cItem.password || (lMatch && lMatch.password) || (bMatch && bMatch.password) || "";
-        const recoveredAim = cItem.aim || (lMatch && lMatch.aim) || (bMatch && bMatch.aim) || "Software Engineer";
-
         merged.push(normalizeStudent({
-          ...cItem,
+          ...(cMatch || {}),
+          ...lItem,
           reg: regKey,
-          aim: recoveredAim,
-          password: recoveredPass,
-          viewedResult: Boolean(cItem.viewedResult || (lMatch && lMatch.viewedResult))
+          aim: lItem.aim || (cMatch && cMatch.aim) || (bMatch && bMatch.aim) || "Software Engineer",
+          password: lItem.password || (cMatch && cMatch.password) || (bMatch && bMatch.password) || "",
+          viewedResult: Boolean(lItem.viewedResult || (cMatch && cMatch.viewedResult))
         }));
       });
 
-      localList.forEach(lItem => {
-        const regKey = String(lItem.reg).trim();
+      record.forEach(cItem => {
+        const regKey = String(cItem.reg).trim();
         if (!seenRegs.has(regKey)) {
           seenRegs.add(regKey);
-          merged.push(normalizeStudent(lItem));
-        }
-      });
-
-      defaultStudents.forEach(def => {
-        const regKey = String(def.reg).trim();
-        if (!seenRegs.has(regKey)) {
-          seenRegs.add(regKey);
-          merged.push(normalizeStudent(def));
+          const bMatch = backupMap[regKey];
+          merged.push(normalizeStudent({
+            ...cItem,
+            reg: regKey,
+            aim: cItem.aim || (bMatch && bMatch.aim) || "Software Engineer",
+            password: cItem.password || (bMatch && bMatch.password) || "",
+            viewedResult: Boolean(cItem.viewedResult)
+          }));
         }
       });
 
@@ -216,7 +216,11 @@ async function pushToCloud(list) {
       },
       body: JSON.stringify(list)
     });
-    return res.ok;
+    if (!res.ok) {
+      console.error("JSONBin PUT error:", res.status, await res.text());
+      return false;
+    }
+    return true;
   } catch (err) {
     console.error("Cloud update error:", err);
     return false;
