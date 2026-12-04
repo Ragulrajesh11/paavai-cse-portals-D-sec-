@@ -206,7 +206,7 @@
 
   <div id="toast" class="toast"></div>
 
-  <script src="data.js?v=24"></script>
+  <script src="data.js?v=26"></script>
   <script>
     const FACULTY_PASS = "ragul2026";
     let chartInstance = null;
@@ -395,7 +395,7 @@
       const reader = new FileReader();
       reader.onload = async function(evt) {
         const lines = evt.target.result.split(/\r?\n/).filter(l => l.trim() !== "");
-        const list = await syncFromCloud();
+        const list = getSafeStudents();
         let updatedCount = 0;
 
         lines.forEach((line, index) => {
@@ -420,9 +420,9 @@
           }
         });
 
-        await saveStudents(list);
+        const synced = await saveStudents(list);
         renderTable();
-        showToast(`Synced ${updatedCount} student records to Cloud!`);
+        showToast(synced ? `Synced ${updatedCount} student records to Cloud!` : `Saved ${updatedCount} locally; Cloud Sync failed!`, !synced);
       };
       reader.readAsText(file);
     }
@@ -443,9 +443,11 @@
     }
 
     function parseMarkInput(raw) {
-      const trimmed = raw.trim();
+      const trimmed = String(raw ?? "").trim();
+      if (!trimmed) return NaN;
       if (trimmed.toUpperCase().startsWith("AB")) return trimmed;
-      return Number(trimmed);
+      const num = Number(trimmed);
+      return isNaN(num) ? NaN : num;
     }
 
     async function saveRecord(e) {
@@ -454,30 +456,31 @@
       saveBtn.disabled = true;
       saveBtn.textContent = "Saving...";
 
-      const orig = document.getElementById("orig-reg").value.trim();
-      const reg = document.getElementById("f-reg").value.trim();
+      const orig = document.getElementById("orig-reg").value.trim().toUpperCase();
+      const reg = document.getElementById("f-reg").value.trim().toUpperCase();
       const name = document.getElementById("f-name").value.trim().toUpperCase();
       const aim = document.getElementById("f-aim").value.trim() || "Software Engineer";
       const cia1 = parseMarkInput(document.getElementById("f-cia1").value);
       const cia2 = parseMarkInput(document.getElementById("f-cia2").value);
 
-      if ((typeof cia1 === "number" && (isNaN(cia1) || cia1 < 0 || cia1 > 50)) ||
-          (typeof cia2 === "number" && (isNaN(cia2) || cia2 < 0 || cia2 > 50))) {
+      const validCia1 = typeof cia1 === "string" || (!isNaN(cia1) && cia1 >= 0 && cia1 <= 50);
+      const validCia2 = typeof cia2 === "string" || (!isNaN(cia2) && cia2 >= 0 && cia2 <= 50);
+
+      if (!validCia1 || !validCia2) {
         showToast("Marks must be between 0 and 50 (or AB for Absent)!", true);
         saveBtn.disabled = false;
         saveBtn.textContent = "Save & Cloud Sync";
         return;
       }
 
-      const list = await syncFromCloud();
+      const list = getSafeStudents();
       if (orig) {
-        const idx = list.findIndex(s => String(s.reg).trim() === orig);
+        const idx = list.findIndex(s => String(s.reg).trim().toUpperCase() === orig);
         if (idx !== -1) {
           list[idx] = { ...list[idx], reg, name, aim, cia1, cia2 };
-          showToast(`Updated ${name} (${reg})!`);
         }
       } else {
-        if (list.some(s => String(s.reg).trim() === reg)) {
+        if (list.some(s => String(s.reg).trim().toUpperCase() === reg)) {
           showToast(`Register No ${reg} already exists! Click Edit instead.`, true);
           saveBtn.disabled = false;
           saveBtn.textContent = "Save & Cloud Sync";
@@ -493,13 +496,19 @@
           password: "",
           viewedResult: false
         });
-        showToast(`Added ${name} (${reg})!`);
       }
 
-      await saveStudents(list);
+      const synced = await saveStudents(list);
       document.getElementById("adm-search").value = "";
       clearForm();
       renderTable();
+
+      if (synced) {
+        showToast(`${orig ? "Updated" : "Added"} ${name} & Synced to Cloud!`);
+      } else {
+        showToast(`Saved ${name} locally, but Cloud Sync failed! Check Bin ID / API Key.`, true);
+      }
+
       saveBtn.disabled = false;
       saveBtn.textContent = "Save & Cloud Sync";
     }
@@ -518,10 +527,10 @@
 
     async function deleteRow(reg) {
       if (!confirm(`Delete student ${reg}?`)) return;
-      const list = (await syncFromCloud()).filter(s => String(s.reg).trim() !== String(reg).trim());
-      await saveStudents(list);
+      const list = getSafeStudents().filter(s => String(s.reg).trim() !== String(reg).trim());
+      const synced = await saveStudents(list);
       renderTable();
-      showToast(`Deleted ${reg}`);
+      showToast(synced ? `Deleted ${reg} & synced to Cloud!` : `Deleted ${reg} locally; Cloud Sync failed!`, !synced);
     }
 
     function clearForm() {
@@ -536,14 +545,14 @@
 
     async function resetDefaults() {
       if (!confirm("Sync official CIA-I + CIA-II sheet marks to Cloud (preserving student passwords)?")) return;
-      const current = await syncFromCloud();
+      const current = getSafeStudents();
       const updated = defaultStudents.map(def => {
         const match = current.find(c => String(c.reg).trim() === String(def.reg).trim());
         return match ? { ...def, password: match.password || def.password, aim: match.aim || def.aim, viewedResult: Boolean(match.viewedResult) } : def;
       });
-      await saveStudents(updated);
+      const synced = await saveStudents(updated);
       renderTable();
-      showToast("Synced official CIA-I & CIA-II sheet marks!");
+      showToast(synced ? "Synced official CIA-I & CIA-II sheet marks!" : "Updated locally; Cloud Sync failed!", !synced);
     }
 
     function copyUpdatedDataJS() {
