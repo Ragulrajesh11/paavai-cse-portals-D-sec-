@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Faculty Admin Panel | MC23303 HVGE</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .stat-box {
+      background: rgba(17, 25, 44, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1rem 1.2rem;
+    }
+    .stat-box span { font-size: 0.75rem; color: var(--muted); display: block; }
+    .stat-box strong { font-size: 1.5rem; font-weight: 800; }
+
+    .admin-layout { display: grid; grid-template-columns: 330px 1fr; gap: 1.5rem; align-items: start; }
+    @media (max-width: 900px) { .admin-layout { grid-template-columns: 1fr; } }
+
+    .admin-table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+    .admin-table th, .admin-table td { padding: 0.65rem; border-bottom: 1px solid var(--border); text-align: left; }
+    .admin-table th { background: #0f172a; color: #a5b4fc; position: sticky; top: 0; z-index: 2; }
+
+    .ab-tag {
+      display: inline-block;
+      padding: 0.15rem 0.5rem;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      background: rgba(239, 68, 68, 0.18);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      cursor: help;
+    }
+
+    .badge-ra {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      background: rgba(245, 158, 11, 0.18);
+      color: #fcd34d;
+      border: 1px solid rgba(245, 158, 11, 0.45);
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <a href="./index.html" class="brand">
+      <div class="brand-logo">HV</div>
+      <div>
+        <h1>Faculty Admin Control Panel</h1>
+        <span>Mr.M.Ragul TRA-CSE • CSE - D</span>
+      </div>
+    </a>
+    <div class="nav-links">
+      <span id="cloud-badge" style="padding:0.45rem 0.9rem; border-radius:10px; font-size:0.78rem; background:rgba(16,185,129,0.2); color:#34d399; border:1px solid rgba(16,185,129,0.45);">
+        ☁️ Cloud Sync Active
+      </span>
+      <a href="./index.html" class="btn btn-outline">View Student Site</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="lock-screen" class="auth-box glass-card">
+      <h3>🔒 Admin Authentication</h3>
+      <p style="font-size:0.82rem; color:var(--muted); margin:0.4rem 0 1.2rem;">
+        Restricted to Course Faculty (Mr.M.Ragul TRA-CSE). Enter passcode to manage CSE-D CIA-I & CIA-II marks.
+      </p>
+      <form onsubmit="unlock(event)">
+        <div class="form-group">
+          <label>Admin Passcode</label>
+          <input type="password" id="admin-pass" class="form-control" placeholder="Enter passcode" required />
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Unlock Admin Panel</button>
+      </form>
+    </div>
+
+    <div id="crud-panel" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; margin-bottom:1.4rem;">
+        <h2>CSE - D Master Records (<span id="total-count">0</span> Students)</h2>
+        <div style="display:flex; gap:0.6rem; flex-wrap:wrap;">
+          <button class="btn btn-outline" onclick="downloadSampleCSV()">⬇️ Export CSV</button>
+          <button class="btn btn-emerald" onclick="copyUpdatedDataJS()">📋 Copy Updated data.js</button>
+          <button class="btn btn-outline" onclick="resetDefaults()">↺ Sync Latest Sheet Marks</button>
+        </div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-box">
+          <span>Total CSE-D Students</span>
+          <strong id="kpi-total" style="color:#fff;">0</strong>
+        </div>
+        <div class="stat-box">
+          <span>Overall Pass (≥ 50/100)</span>
+          <strong id="kpi-pass" style="color:#34d399;">0</strong>
+        </div>
+        <div class="stat-box">
+          <span>Re-Appear (RA)</span>
+          <strong id="kpi-ra" style="color:#fcd34d;">0</strong>
+        </div>
+        <div class="stat-box">
+          <span>Pass %</span>
+          <strong id="kpi-pct" style="color:#38bdf8;">0%</strong>
+        </div>
+        <div class="stat-box">
+          <span>Result Viewed By</span>
+          <strong id="kpi-viewed" style="color:#fbbf24;">0 / 60</strong>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(310px, 1fr)); gap:1.5rem; margin-bottom:1.5rem;">
+        <div class="glass-card">
+          <h4 style="margin-bottom:0.8rem;">📊 Combined Score Distribution (Out of 100)</h4>
+          <canvas id="marksChart" height="165"></canvas>
+        </div>
+
+        <div class="glass-card">
+          <h4 style="margin-bottom:0.5rem;">📂 Bulk CSV Marks Upload</h4>
+          <p style="font-size:0.8rem; color:var(--muted); margin-bottom:1rem;">
+            Upload a <code>.csv</code> file with columns: <strong>RegNo, Name, CIA1, CIA2</strong> (use <code>AB</code> for Absent).
+          </p>
+          <input type="file" id="csv-file" accept=".csv" class="form-control" style="margin-bottom:0.9rem;" />
+          <button class="btn btn-primary" style="width:100%;" onclick="processCSVUpload()">⚡ Import & Sync to Cloud</button>
+        </div>
+      </div>
+
+      <div class="admin-layout">
+        <div class="glass-card">
+          <h4 id="form-heading" style="margin-bottom:1rem;">➕ Add / Edit Student</h4>
+          <form onsubmit="saveRecord(event)">
+            <input type="hidden" id="orig-reg" />
+            <div class="form-group">
+              <label>Register Number</label>
+              <input type="text" id="f-reg" class="form-control" placeholder="622125104189" required />
+            </div>
+            <div class="form-group">
+              <label>Student Name</label>
+              <input type="text" id="f-name" class="form-control" placeholder="PRAVEEN S" required />
+            </div>
+            <div class="form-group">
+              <label>Career Aim</label>
+              <input type="text" id="f-aim" class="form-control" value="Software Engineer" required />
+            </div>
+            <div class="form-group">
+              <label>CIA - I Mark (0-50 or AB for Absent)</label>
+              <input type="text" id="f-cia1" class="form-control" placeholder="25 or AB" required />
+            </div>
+            <div class="form-group">
+              <label>CIA - II Mark (0-50, AB, or AB (Re-exam))</label>
+              <input type="text" id="f-cia2" class="form-control" placeholder="25 or AB" required />
+            </div>
+            <div style="display:flex; gap:0.5rem;">
+              <button type="submit" id="save-btn" class="btn btn-primary" style="flex:1;">Save & Cloud Sync</button>
+              <button type="button" class="btn btn-outline" onclick="clearForm()">Clear</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="glass-card">
+          <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.75rem; margin-bottom:0.9rem; padding:0.65rem 1rem; border-radius:12px; background:rgba(239,68,68,0.09); border:1px solid rgba(239,68,68,0.3); font-size:0.82rem;">
+            <div>
+              <strong style="color:#f87171;">Note:</strong> <span class="ab-tag">AB</span> indicates <strong>Absent</strong> (shown as <strong>RE-APPEAR</strong>).
+            </div>
+            <div id="admin-absent-summary" style="font-weight:700; color:#fca5a5;">
+              Absent — CIA-I: 0 | CIA-II: 0
+            </div>
+          </div>
+
+          <input type="text" id="adm-search" class="form-control" style="margin-bottom:1rem;" placeholder="Search by Register No, Name, or type AB for absent..." oninput="renderTable()" />
+          <div style="max-height:560px; overflow-y:auto;">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Reg No</th>
+                  <th>Name</th>
+                  <th>CIA-1</th>
+                  <th>CIA-2</th>
+                  <th>Total (100)</th>
+                  <th>Status</th>
+                  <th>Registered</th>
+                  <th>Seen?</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="adm-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="data.js?v=24"></script>
+  <script>
+    const FACULTY_PASS = "ragul2026";
+    let chartInstance = null;
+
+    function showToast(msg, err = false) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.style.borderLeftColor = err ? "var(--danger)" : "var(--emerald)";
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 3500);
+    }
+
+    function getSafeStudents() {
+      try {
+        if (typeof getStudents === "function") {
+          const list = getStudents();
+          if (Array.isArray(list) && list.length > 0) return list;
+        }
+      } catch (e) {}
+      if (typeof defaultStudents !== "undefined" && Array.isArray(defaultStudents)) {
+        return JSON.parse(JSON.stringify(defaultStudents));
+      }
+      return [];
+    }
+
+    function getSafeTotal(student) {
+      if (typeof getCombinedTotal === "function") return getCombinedTotal(student);
+      const parseM = v => {
+        if (!v || String(v).trim().toUpperCase().startsWith("AB")) return 0;
+        const n = Number(v);
+        return isNaN(n) ? 0 : n;
+      };
+      return parseM(student.cia1) + parseM(student.cia2);
+    }
+
+    async function unlock(e) {
+      e.preventDefault();
+      if (document.getElementById("admin-pass").value === FACULTY_PASS) {
+        sessionStorage.setItem("csed_admin_auth", "1");
+        document.getElementById("lock-screen").style.display = "none";
+        document.getElementById("crud-panel").style.display = "block";
+        renderTable();
+        if (typeof syncFromCloud === "function") {
+          try {
+            await syncFromCloud();
+            renderTable();
+          } catch (err) {}
+        }
+      } else {
+        showToast("Invalid Admin Passcode!", true);
+      }
+    }
+
+    function isAbsentMark(val) {
+      const s = String(val ?? "").trim().toUpperCase();
+      return s === "AB" || s.startsWith("AB");
+    }
+
+    function isStudentAbsent(s) {
+      return isAbsentMark(s.cia1) || isAbsentMark(s.cia2);
+    }
+
+    function formatMarkCell(val) {
+      if (isAbsentMark(val)) {
+        return `<span class="ab-tag" title="${val}">${val}</span>`;
+      }
+      return val;
+    }
+
+    function getStatusBadge(s, sum) {
+      if (isStudentAbsent(s)) {
+        return `<span class="badge-ra">RE-APPEAR (AB)</span>`;
+      }
+      if (sum >= 50) {
+        return `<span class="badge-pass">PASS</span>`;
+      }
+      return `<span class="badge-ra">RE-APPEAR</span>`;
+    }
+
+    function updateAbsentSummary(list) {
+      const summaryEl = document.getElementById("admin-absent-summary");
+      if (!summaryEl) return;
+
+      const c1Absent = list.filter(s => isAbsentMark(s.cia1)).map(s => s.name);
+      const c2Absent = list.filter(s => isAbsentMark(s.cia2)).map(s => s.name);
+
+      summaryEl.innerHTML = `Absent — CIA-I: ${c1Absent.length} | CIA-II: ${c2Absent.length}`;
+      const details = [];
+      if (c1Absent.length) details.push(`CIA-I Absent: ${c1Absent.join(", ")}`);
+      if (c2Absent.length) details.push(`CIA-II Absent: ${c2Absent.join(", ")}`);
+      summaryEl.title = details.length ? details.join(" | ") : "No absentees";
+    }
+
+    function renderTable() {
+      const list = getSafeStudents();
+      const q = (document.getElementById("adm-search")?.value || "").toLowerCase().trim();
+      document.getElementById("total-count").textContent = list.length;
+
+      const total = list.length;
+      const passed = list.filter(s => !isStudentAbsent(s) && getSafeTotal(s) >= 50).length;
+      const reAppearCount = total - passed;
+      const pct = total ? ((passed / total) * 100).toFixed(1) : 0;
+      const viewedCount = list.filter(s => s.viewedResult).length;
+
+      document.getElementById("kpi-total").textContent = total;
+      document.getElementById("kpi-pass").textContent = passed;
+      document.getElementById("kpi-ra").textContent = reAppearCount;
+      document.getElementById("kpi-pct").textContent = `${pct}%`;
+      document.getElementById("kpi-viewed").textContent = `${viewedCount} / ${total}`;
+
+      updateAbsentSummary(list);
+      renderChart(list);
+
+      const tbody = document.getElementById("adm-tbody");
+      tbody.innerHTML = "";
+
+      list
+        .filter(s =>
+          String(s.name || "").toLowerCase().includes(q) ||
+          String(s.reg || "").toLowerCase().includes(q) ||
+          String(s.cia1 ?? "").toLowerCase().includes(q) ||
+          String(s.cia2 ?? "").toLowerCase().includes(q)
+        )
+        .forEach(s => {
+          const sum = getSafeTotal(s);
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td><strong>${s.reg}</strong></td>
+            <td>${s.name}</td>
+            <td>${formatMarkCell(s.cia1)}</td>
+            <td>${formatMarkCell(s.cia2)}</td>
+            <td><strong>${sum}</strong> / 100</td>
+            <td>${getStatusBadge(s, sum)}</td>
+            <td>${s.password ? "✅ Yes" : "⏳ No"}</td>
+            <td>${s.viewedResult ? "👁️ Seen" : "—"}</td>
+            <td style="display:flex; gap:0.35rem;">
+              <button class="btn btn-outline" style="padding:0.3rem 0.6rem; font-size:0.75rem;" onclick="editRow('${s.reg}')">Edit</button>
+              <button class="btn btn-danger" style="padding:0.3rem 0.6rem; font-size:0.75rem;" onclick="deleteRow('${s.reg}')">Delete</button>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+    }
+
+    function renderChart(list) {
+      try {
+        const canvas = document.getElementById("marksChart");
+        if (!canvas || typeof Chart === "undefined") return;
+        const ctx = canvas.getContext("2d");
+        const bRA   = list.filter(s => isStudentAbsent(s) || getSafeTotal(s) < 50).length;
+        const bMid  = list.filter(s => { if (isStudentAbsent(s)) return false; const t = getSafeTotal(s); return t >= 50 && t <= 64; }).length;
+        const bHigh = list.filter(s => { if (isStudentAbsent(s)) return false; const t = getSafeTotal(s); return t >= 65 && t <= 74; }).length;
+        const bStar = list.filter(s => !isStudentAbsent(s) && getSafeTotal(s) >= 75).length;
+
+        if (chartInstance) chartInstance.destroy();
+        chartInstance = new Chart(ctx, {
+          type: "bar",
+          data: {
+            labels: ["Re-Appear (<50 / AB)", "50 - 64", "65 - 74", "75+ (Honors)"],
+            datasets: [{
+              label: "Students",
+              data: [bRA, bMid, bHigh, bStar],
+              backgroundColor: ["#f59e0b", "#38bdf8", "#6366f1", "#10b981"],
+              borderRadius: 8
+            }]
+          },
+          options: {
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { ticks: { color: "#cbd5e1" }, grid: { display: false } },
+              y: { ticks: { color: "#cbd5e1", stepSize: 5 }, grid: { color: "rgba(255,255,255,0.08)" } }
+            }
+          }
+        });
+      } catch (e) {}
+    }
+
+    async function processCSVUpload() {
+      const fileInput = document.getElementById("csv-file");
+      const file = fileInput.files[0];
+      if (!file) {
+        showToast("Please select a .csv file first!", true);
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = async function(evt) {
+        const lines = evt.target.result.split(/\r?\n/).filter(l => l.trim() !== "");
+        const list = await syncFromCloud();
+        let updatedCount = 0;
+
+        lines.forEach((line, index) => {
+          const cols = line.split(",").map(c => c.trim());
+          if (cols.length < 4) return;
+          const reg = cols[0];
+          const name = cols[1].toUpperCase();
+          const cia1 = cols[2].toUpperCase().startsWith("AB") ? cols[2] : Number(cols[2]);
+          const cia2 = cols[3].toUpperCase().startsWith("AB") ? cols[3] : Number(cols[3]);
+
+          if (index === 0 && isNaN(Number(cia1)) && !String(cia1).toUpperCase().startsWith("AB")) return;
+
+          const existing = list.find(s => String(s.reg).trim() === reg);
+          if (existing) {
+            if (name) existing.name = name;
+            existing.cia1 = cia1;
+            existing.cia2 = cia2;
+            updatedCount++;
+          } else {
+            list.unshift({ sno: list.length + 1, reg, name, aim: "Software Engineer", cia1, cia2, password: "", viewedResult: false });
+            updatedCount++;
+          }
+        });
+
+        await saveStudents(list);
+        renderTable();
+        showToast(`Synced ${updatedCount} student records to Cloud!`);
+      };
+      reader.readAsText(file);
+    }
+
+    function downloadSampleCSV() {
+      const list = getSafeStudents();
+      const csvRows = ["RegNo,Name,CIA1,CIA2,Total,Status", ...list.map(s => {
+        const sum = getSafeTotal(s);
+        const status = isStudentAbsent(s) ? "RE-APPEAR (AB)" : (sum >= 50 ? "PASS" : "RE-APPEAR");
+        return `${s.reg},${s.name},"${s.cia1}","${s.cia2}",${sum},${status}`;
+      })];
+      const blob = new Blob([csvRows.join("\n")], { type: "text/csv" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "CSE_D_MC23303_CIA1_CIA2_Marks.csv";
+      a.click();
+    }
+
+    function parseMarkInput(raw) {
+      const trimmed = raw.trim();
+      if (trimmed.toUpperCase().startsWith("AB")) return trimmed;
+      return Number(trimmed);
+    }
+
+    async function saveRecord(e) {
+      e.preventDefault();
+      const saveBtn = document.getElementById("save-btn");
+      saveBtn.disabled = true;
+      saveBtn.textContent = "Saving...";
+
+      const orig = document.getElementById("orig-reg").value.trim();
+      const reg = document.getElementById("f-reg").value.trim();
+      const name = document.getElementById("f-name").value.trim().toUpperCase();
+      const aim = document.getElementById("f-aim").value.trim() || "Software Engineer";
+      const cia1 = parseMarkInput(document.getElementById("f-cia1").value);
+      const cia2 = parseMarkInput(document.getElementById("f-cia2").value);
+
+      if ((typeof cia1 === "number" && (isNaN(cia1) || cia1 < 0 || cia1 > 50)) ||
+          (typeof cia2 === "number" && (isNaN(cia2) || cia2 < 0 || cia2 > 50))) {
+        showToast("Marks must be between 0 and 50 (or AB for Absent)!", true);
+        saveBtn.disabled = false;
+        saveBtn.textContent = "Save & Cloud Sync";
+        return;
+      }
+
+      const list = await syncFromCloud();
+      if (orig) {
+        const idx = list.findIndex(s => String(s.reg).trim() === orig);
+        if (idx !== -1) {
+          list[idx] = { ...list[idx], reg, name, aim, cia1, cia2 };
+          showToast(`Updated ${name} (${reg})!`);
+        }
+      } else {
+        if (list.some(s => String(s.reg).trim() === reg)) {
+          showToast(`Register No ${reg} already exists! Click Edit instead.`, true);
+          saveBtn.disabled = false;
+          saveBtn.textContent = "Save & Cloud Sync";
+          return;
+        }
+        list.unshift({
+          sno: list.length + 1,
+          reg,
+          name,
+          aim,
+          cia1,
+          cia2,
+          password: "",
+          viewedResult: false
+        });
+        showToast(`Added ${name} (${reg})!`);
+      }
+
+      await saveStudents(list);
+      document.getElementById("adm-search").value = "";
+      clearForm();
+      renderTable();
+      saveBtn.disabled = false;
+      saveBtn.textContent = "Save & Cloud Sync";
+    }
+
+    function editRow(reg) {
+      const s = getSafeStudents().find(x => String(x.reg).trim() === String(reg).trim());
+      if (!s) return;
+      document.getElementById("form-heading").textContent = "✏️ Edit Student";
+      document.getElementById("orig-reg").value = s.reg;
+      document.getElementById("f-reg").value = s.reg;
+      document.getElementById("f-name").value = s.name;
+      document.getElementById("f-aim").value = s.aim;
+      document.getElementById("f-cia1").value = s.cia1;
+      document.getElementById("f-cia2").value = s.cia2;
+    }
+
+    async function deleteRow(reg) {
+      if (!confirm(`Delete student ${reg}?`)) return;
+      const list = (await syncFromCloud()).filter(s => String(s.reg).trim() !== String(reg).trim());
+      await saveStudents(list);
+      renderTable();
+      showToast(`Deleted ${reg}`);
+    }
+
+    function clearForm() {
+      document.getElementById("form-heading").textContent = "➕ Add / Edit Student";
+      document.getElementById("orig-reg").value = "";
+      document.getElementById("f-reg").value = "";
+      document.getElementById("f-name").value = "";
+      document.getElementById("f-aim").value = "Software Engineer";
+      document.getElementById("f-cia1").value = "";
+      document.getElementById("f-cia2").value = "";
+    }
+
+    async function resetDefaults() {
+      if (!confirm("Sync official CIA-I + CIA-II sheet marks to Cloud (preserving student passwords)?")) return;
+      const current = await syncFromCloud();
+      const updated = defaultStudents.map(def => {
+        const match = current.find(c => String(c.reg).trim() === String(def.reg).trim());
+        return match ? { ...def, password: match.password || def.password, aim: match.aim || def.aim, viewedResult: Boolean(match.viewedResult) } : def;
+      });
+      await saveStudents(updated);
+      renderTable();
+      showToast("Synced official CIA-I & CIA-II sheet marks!");
+    }
+
+    function copyUpdatedDataJS() {
+      const list = getSafeStudents();
+      const output = `const defaultStudents = ${JSON.stringify(list, null, 2)};`;
+      navigator.clipboard.writeText(output).then(() => {
+        showToast("Copied! Replace defaultStudents in data.js and push to GitHub.");
+      });
+    }
+
+    window.addEventListener("DOMContentLoaded", async () => {
+      if (sessionStorage.getItem("csed_admin_auth") === "1") {
+        document.getElementById("lock-screen").style.display = "none";
+        document.getElementById("crud-panel").style.display = "block";
+        renderTable();
+        if (typeof syncFromCloud === "function") {
+          try {
+            await syncFromCloud();
+            renderTable();
+          } catch (e) {}
+        }
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Login | MC23303 HVGE</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <header>
+    <a href="./index.html" class="brand">
+      <div class="brand-logo">HV</div>
+      <div>
+        <h1>MC23303 • Human Values & Gender Equality</h1>
+        <span>CSE - D Section • Paavai Engineering College</span>
+      </div>
+    </a>
+    <div class="nav-links">
+      <a href="./index.html" class="btn btn-outline">← Home</a>
+      <a href="./register.html" class="btn btn-outline">New Registration</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="login-card" class="auth-box glass-card">
+      <h2 style="text-align:center; margin-bottom:0.3rem;">Student Result Login</h2>
+      <p style="text-align:center; font-size:0.82rem; color:var(--muted); margin-bottom:1.5rem;">
+        Enter your CSE-D Register Number, Password & Captcha to view your result.
+      </p>
+
+      <form onsubmit="loginStudent(event)">
+        <div class="form-group">
+          <label>Register Number</label>
+          <input type="text" id="login-reg" class="form-control" placeholder="e.g. 622125104189" required />
+        </div>
+        <div class="form-group">
+          <label style="display:flex; justify-content:space-between;">
+            <span>Password</span>
+            <a href="javascript:void(0)" onclick="toggleForgot(true)" style="color:#38bdf8; text-decoration:none; font-weight:600;">Forgot / Set New Password?</a>
+          </label>
+          <input type="password" id="login-pass" class="form-control" placeholder="Enter password" required />
+        </div>
+        <div class="form-group">
+          <label>Captcha Verification</label>
+          <div class="captcha-row">
+            <div id="captcha-box" class="captcha-code">A7K9P</div>
+            <button type="button" class="btn btn-outline" onclick="makeCaptcha()">↻</button>
+            <input type="text" id="captcha-input" class="form-control" placeholder="Enter code" required />
+          </div>
+        </div>
+        <button type="submit" id="login-btn" class="btn btn-primary" style="width:100%;">Login & View Result</button>
+      </form>
+
+      <p style="text-align:center; font-size:0.82rem; color:var(--muted); margin-top:1.2rem;">
+        First time here? <a href="./register.html" style="color:#34d399; font-weight:600;">Register first →</a>
+      </p>
+    </div>
+
+    <div id="forgot-card" class="auth-box glass-card" style="display:none;">
+      <h2 style="text-align:center; margin-bottom:0.3rem;">Reset / Create Password</h2>
+      <p style="text-align:center; font-size:0.82rem; color:var(--muted); margin-bottom:1.5rem;">
+        Verify your Register Number & Class Section to set your password.
+      </p>
+
+      <form onsubmit="resetStudentPassword(event)">
+        <div class="form-group">
+          <label>Register Number</label>
+          <input type="text" id="reset-reg" class="form-control" placeholder="e.g. 622125104189" required />
+        </div>
+        <div class="form-group">
+          <label>Class & Section Verification</label>
+          <select id="reset-sec" class="form-control" required>
+            <option value="">-- Select Your Section --</option>
+            <option value="CSE-D">I / II Year CSE - D</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>New Personal Password</label>
+          <input type="password" id="reset-new-pass" class="form-control" placeholder="Enter your new password" required />
+        </div>
+        <div class="form-group">
+          <label>Confirm New Password</label>
+          <input type="password" id="reset-confirm-pass" class="form-control" placeholder="Re-enter new password" required />
+        </div>
+        <button type="submit" id="reset-btn" class="btn btn-emerald" style="width:100%;">Update Password & Save</button>
+      </form>
+
+      <p style="text-align:center; font-size:0.82rem; color:var(--muted); margin-top:1.2rem;">
+        <a href="javascript:void(0)" onclick="toggleForgot(false)" style="color:#a5b4fc; font-weight:600;">← Back to Student Login</a>
+      </p>
+    </div>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="data.js?v=21"></script>
+  <script>
+    let activeCaptcha = "";
+
+    function getLocalBackup() {
+      try {
+        return JSON.parse(localStorage.getItem(AUTH_BACKUP_KEY) || "{}");
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveLocalBackup(reg, aim, password) {
+      try {
+        const b = getLocalBackup();
+        b[reg] = { aim, password };
+        localStorage.setItem(AUTH_BACKUP_KEY, JSON.stringify(b));
+      } catch (e) {}
+    }
+
+    function toggleForgot(showForgot) {
+      document.getElementById("login-card").style.display = showForgot ? "none" : "block";
+      document.getElementById("forgot-card").style.display = showForgot ? "block" : "none";
+      if (!showForgot) makeCaptcha();
+    }
+
+    function makeCaptcha() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      activeCaptcha = Array.from({ length: 5 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+      document.getElementById("captcha-box").textContent = activeCaptcha;
+    }
+
+    function showToast(msg, error = false) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.style.borderLeftColor = error ? "var(--danger)" : "var(--emerald)";
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 3200);
+    }
+
+    async function loginStudent(e) {
+      e.preventDefault();
+      const btn = document.getElementById("login-btn");
+      const reg = document.getElementById("login-reg").value.trim().toUpperCase();
+      const pass = document.getElementById("login-pass").value.trim();
+      const cap = document.getElementById("captcha-input").value.trim().toUpperCase();
+
+      if (cap !== activeCaptcha) {
+        showToast("Incorrect Captcha! Please try again.", true);
+        makeCaptcha();
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Logging in...";
+
+      let list = getStudents();
+      const backup = getLocalBackup();
+
+      try {
+        const cloudList = await syncFromCloud();
+        if (Array.isArray(cloudList) && cloudList.length > 0) {
+          cloudList.forEach(c => {
+            const key = String(c.reg).trim().toUpperCase();
+            const loc = list.find(l => String(l.reg).trim().toUpperCase() === key);
+            const b = backup[key];
+            if (!c.password) {
+              c.password = (loc && loc.password) || (b && b.password) || "";
+            }
+            if (!c.aim) {
+              c.aim = (loc && loc.aim) || (b && b.aim) || "Software Engineer";
+            }
+          });
+          list.forEach(l => {
+            if (!cloudList.some(c => String(c.reg).trim().toUpperCase() === String(l.reg).trim().toUpperCase())) {
+              cloudList.unshift(l);
+            }
+          });
+          list = cloudList;
+        }
+      } catch (err) {}
+
+      const student = list.find(s => String(s.reg).trim().toUpperCase() === reg);
+      const bEntry = backup[reg];
+      const savedPass = (student && student.password) || (bEntry && bEntry.password) || "";
+
+      if (!student) {
+        showToast("Register Number not found in CSE-D!", true);
+        btn.disabled = false;
+        btn.textContent = "Login & View Result";
+        return;
+      }
+
+      if (!savedPass) {
+        showToast("Please complete New Registration first!", true);
+        setTimeout(() => {
+          window.location.href = `./register.html?reg=${encodeURIComponent(reg)}`;
+        }, 1000);
+        return;
+      }
+
+      if (String(savedPass).trim() !== pass) {
+        showToast("Incorrect password!", true);
+        makeCaptcha();
+        btn.disabled = false;
+        btn.textContent = "Login & View Result";
+        return;
+      }
+
+      student.password = savedPass;
+      saveLocalBackup(reg, student.aim || "Software Engineer", savedPass);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      sessionStorage.setItem("logged_in_csed_reg", student.reg);
+      window.location.href = "./result.html";
+    }
+
+    async function resetStudentPassword(e) {
+      e.preventDefault();
+      const btn = document.getElementById("reset-btn");
+      const reg = document.getElementById("reset-reg").value.trim().toUpperCase();
+      const sec = document.getElementById("reset-sec").value;
+      const newPass = document.getElementById("reset-new-pass").value.trim();
+      const confirmPass = document.getElementById("reset-confirm-pass").value.trim();
+
+      if (sec !== "CSE-D") {
+        showToast("Invalid Class Section!", true);
+        return;
+      }
+      if (newPass !== confirmPass) {
+        showToast("Passwords do not match!", true);
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Updating...";
+
+      let list = getStudents();
+      try {
+        const cloudList = await syncFromCloud();
+        if (Array.isArray(cloudList) && cloudList.length > 0) {
+          list.forEach(l => {
+            if (!cloudList.some(c => String(c.reg).trim().toUpperCase() === String(l.reg).trim().toUpperCase())) {
+              cloudList.unshift(l);
+            }
+          });
+          list = cloudList;
+        }
+      } catch (err) {}
+
+      const student = list.find(s => String(s.reg).trim().toUpperCase() === reg);
+      if (!student) {
+        showToast("Register Number not found in CSE-D!", true);
+        btn.disabled = false;
+        btn.textContent = "Update Password & Save";
+        return;
+      }
+
+      student.password = newPass;
+      saveLocalBackup(reg, student.aim || "Software Engineer", newPass);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      pushToCloud(list).catch(() => {});
+
+      showToast(`Password updated for ${student.name}! Now Login.`);
+      btn.disabled = false;
+      btn.textContent = "Update Password & Save";
+      toggleForgot(false);
+      document.getElementById("login-reg").value = reg;
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      makeCaptcha();
+      const params = new URLSearchParams(window.location.search);
+      const regParam = params.get("reg");
+      if (regParam) {
+        document.getElementById("login-reg").value = regParam;
+      }
+    });
+  </script>
+</body>
+</html>
