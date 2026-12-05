@@ -63,7 +63,7 @@ const defaultStudents = [
   { sno: 39, reg: "622125104228", name: "SANJAY KUMAR K P",       aim: "Software Engineer", cia1: 10,   cia2: 25,   password: "", viewedResult: false },
   { sno: 40, reg: "622125104230", name: "SANJAY S",               aim: "Software Engineer", cia1: 23,   cia2: 30,   password: "", viewedResult: false },
   { sno: 41, reg: "622125104231", name: "SANJAY SURIYA E",        aim: "Software Engineer", cia1: 29,   cia2: 31,   password: "", viewedResult: false },
-  { sno: 42, reg: "622125104232", name: "SANTHANA PARVATHY G",    aim: "Software Engineer", cia1: 29,   cia2: "AB", password: "", viewedResult: false },
+  { sno: 42, reg: "622125104232", name: "SANTHANA PARVATHY G",    aim: "Software Engineer", cia1: 29,   cia2: 39, password: "", viewedResult: false },
   { sno: 43, reg: "622125104233", name: "SANTHINI P",             aim: "Software Engineer", cia1: 33,   cia2: 39,   password: "", viewedResult: false },
   { sno: 44, reg: "622125104234", name: "SANTHOSH C",             aim: "Software Engineer", cia1: 25,   cia2: 27,   password: "", viewedResult: false },
   { sno: 45, reg: "622125104235", name: "SANTHOSH K",             aim: "Software Engineer", cia1: 28,   cia2: 29,   password: "", viewedResult: false },
@@ -81,7 +81,7 @@ const defaultStudents = [
   { sno: 57, reg: "622125104248", name: "SHAFIYA A",              aim: "Software Engineer", cia1: 32,   cia2: 34,   password: "", viewedResult: false },
   { sno: 58, reg: "622125104249", name: "SHAM C",                 aim: "Software Engineer", cia1: 8,    cia2: 17,   password: "", viewedResult: false },
   { sno: 59, reg: "622125104250", name: "SHAM J",                 aim: "Software Engineer", cia1: "AB", cia2: "AB", password: "", viewedResult: false },
-  { sno: 60, reg: "622125104251", name: "SHRINITHI PV",           aim: "Software Engineer", cia1: 32,   cia2: "AB", password: "", viewedResult: false }
+  { sno: 60, reg: "622125104251", name: "SHRINITHI PV",           aim: "Software Engineer", cia1: 32,   cia2: 38, password: "", viewedResult: false }
 ];
 
 const STORAGE_KEY = "paavai_csed_hvge_final_v26";
